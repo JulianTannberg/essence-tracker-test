@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Essence Tracker – Sprachtest</title><style>
 :root{color-scheme:light;--bg:#f4eee3;--paper:#fdfbf7;--ink:#2f2d29;--accent:#6f7b5d;--line:#e2d8c9}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}main{max-width:640px;margin:auto;padding:20px 14px 40px}h1,h2{font-family:Georgia,serif;font-weight:500}h1{font-size:30px;margin:6px 0}h2{font-size:22px;margin:0 0 12px}p,small{line-height:1.45}small{color:#716d64}section{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}label{display:grid;gap:5px;font-size:13px;font-weight:650;margin:9px 0}input,select,textarea,button{font:inherit;border:1px solid var(--line);border-radius:11px;padding:11px;max-width:100%;color:var(--ink)}input,textarea,select{width:100%;background:#fff}textarea{min-height:110px;resize:vertical}button{background:white;cursor:pointer;min-height:44px}button.primary{background:var(--accent);color:white;border-color:var(--accent);font-weight:700}button:disabled{opacity:.55}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}.suggestion{background:#f8f6ef;border:1px solid var(--line);border-radius:13px;padding:12px;margin:10px 0}.entry{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}[hidden]{display:none!important}.status{min-height:1.5em;color:var(--accent)}
-</style></head><body><main><small>Separater Test · keine OpenAI-API</small><h1>Essence Tracker</h1><p>Spracheingabe ausprobieren. Kein Zugriff auf das echte Tagebuch.</p><section><h2>Per Sprache eintragen</h2><label>Was möchtest du eintragen?<textarea id="speech" maxlength="2000" placeholder="Heute wiege ich 95,4 Kilo. Ich habe 500 ml Wasser getrunken."></textarea></label><div class="row"><button id="mic" class="primary">🎙 Diktieren</button><button id="parse">Einträge erkennen</button></div><p id="status" class="status" role="status" aria-live="polite"></p><small>Die Zuordnung läuft lokal. Browser-Diktat kann Audio an den Spracherkennungsanbieter übertragen. Alternativ nutze das Mikrofon deiner Tastatur oder tippe.</small><div id="results"></div></section><section><h2>Beispiele</h2><div id="examples" class="row"></div></section><section><h2>Gespeicherte Testeinträge</h2><div id="saved"></div><button id="reset">Testeinträge löschen</button></section></main><script>
+</style></head><body><main><small>Separater Test · v2 · keine OpenAI-API</small><h1>Essence Tracker</h1><p>Spracheingabe ausprobieren. Kein Zugriff auf das echte Tagebuch.</p><section><h2>Per Sprache eintragen</h2><label>Was möchtest du eintragen?<textarea id="speech" maxlength="2000" placeholder="Heute wiege ich 95,4 Kilo. Ich habe 500 ml Wasser getrunken."></textarea></label><div class="row"><button id="mic" class="primary">🎙 Diktieren</button><button id="parse">Einträge erkennen</button></div><p id="status" class="status" role="status" aria-live="polite"></p><small>Die Zuordnung läuft lokal. Browser-Diktat kann Audio an den Spracherkennungsanbieter übertragen. Alternativ nutze das Mikrofon deiner Tastatur oder tippe.</small><div id="results"></div></section><section><h2>Beispiele</h2><div id="examples" class="row"></div></section><section><h2>Gespeicherte Testeinträge</h2><div id="saved"></div><button id="reset">Testeinträge löschen</button></section></main><script>
 "use strict";
 function parseVoice(input){
  const chunks=String(input).trim().replace(/(\d),(\d)/g,"$1.$2").split(/[;\n!?]+|\.(?!\d)|\s+und\s+(?=(?:ich\s+|\d+(?:\.\d+)?\s*(?:ml|milliliter|l|liter|kg|kilo)\b|(?:einen?\s+)?halb(?:en|er|es)?\s+liter\b))/i).map(s=>s.trim()).filter(Boolean);
@@ -14,25 +14,32 @@ function parseVoice(input){
  const s=source.replace(/\b(?:heute|gestern)(?:\s+(?:morgen|mittag|abend))?\b|\bgerade\b|\bjetzt\b|\bzum\s+(?:frühstück|mittagessen|mittag|abendessen|abend)\b|\bum\s+\d{1,2}(?::\d{2})?\s*uhr\b/gi," ").replace(/\s+/g," ").trim().replace(/^(?:ich\s+(?:habe|hatte|wiege|wog)\s+|(?:habe|hatte|wiege|wog)\s+ich\s+|ich\s+)/i,"").trim();
  const base={source,date:own||inherited,meal,time,type:"",value:"",amount:""};
  if(/\b(?:nicht|kein(?:e[nmrs]?)?|vielleicht|oder|möchte|will|würde|werde|wollte|sollte|könnte)\b/i.test(s))return base;
+ const presentFood=s.match(/^(?:esse ich|ich esse|esse)\s+(.+)$/i);
+ if(presentFood&&!/\b(?:später|morgen|nachher|gleich)\b/i.test(source.replace(/\b(?:heute|gestern) morgen\b/gi,"")))return {...base,type:"food",value:presentFood[1].trim()};
+ const presentDrink=s.match(/^(?:trinke ich|ich trinke|trinke)\s+(.+)$/i);
+ const drinkText=presentDrink&&!/\b(?:später|morgen|nachher|gleich)\b/i.test(source.replace(/\b(?:heute|gestern) morgen\b/gi,""))?presentDrink[1]:s;
  const w=s.match(/^(?:(?:mein\s+)?gewicht(?:\s+(?:ist|war|beträgt))?\s*:?\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:kg|kilo(?:gramm)?)\s*(?:gewogen)?$/i);
  if(w&&+w[1]>0&&+w[1]<=500)return {...base,type:"weight",amount:w[1]};
- const d=s.match(/^(\d+(?:\.\d+)?)\s*(ml|milliliter|l|liter)\s+(.+?)(?:\s+getrunken)?$/i);
- const h=s.match(/^(?:einen?\s+)?halb(?:en|er|es)?\s+liter\s+(.+?)(?:\s+getrunken)?$/i);
+ const d=drinkText.match(/^(\d+(?:\.\d+)?)\s*(ml|milliliter|l|liter)\s+(.+?)(?:\s+getrunken)?$/i);
+ const h=drinkText.match(/^(?:einen?\s+)?halb(?:en|er|es)?\s+liter\s+(.+?)(?:\s+getrunken)?$/i);
  const drink=d?d[3]:h?h[1]:"";
- if(drink&&(/getrunken$/i.test(s)||/(?:wasser|tee|kaffee|saft|bier|cola|milch|limonade|schorle)$/i.test(drink))&&!/gegessen$/i.test(s)){
+ if(drink&&(presentDrink||/getrunken$/i.test(s)||/(?:wasser|tee|kaffee|saft|bier|cola|milch|limonade|schorle)$/i.test(drink))&&!/gegessen$/i.test(s)){
  const amount=h?500:Number(d[1])*(/^(l|liter)$/i.test(d[2])?1000:1);
  if(amount>0&&amount<=20000)return {...base,type:"drink",value:drink,amount:String(amount)};
  }
+ if(presentDrink&&drinkText!==s)return {...base,type:"drink",value:drinkText};
  const no=s.match(/^(.+?)\s+getrunken$/i);if(no)return {...base,type:"drink",value:no[1]};
  const f=s.match(/^(.+?)\s+gegessen$/i);if(f)return {...base,type:"food",value:f[1]};
  const sym=s.match(/^(herzstolpern|herzklopfen|herzrasen|sodbrennen|durchfall|kopfschmerzen|übelkeit|bauchkrämpfe|blähungen)(?:\s+gehabt)?$/i);
  if(sym)return {...base,type:"symptom",value:sym[1][0].toUpperCase()+sym[1].slice(1)};
- return base;
+ return {...base,value:source};
  });
 }
 const KEY="essenceTracker.voiceTest.20261204.v1",$=id=>document.getElementById(id),types={"":"Bitte zuordnen",weight:"Gewicht",food:"Essen",drink:"Getränk",symptom:"Beschwerde",bowel:"Stuhlgang",medicine:"Medikament"},meals={"":"Nicht angegeben",breakfast:"Frühstück",lunch:"Mittagessen",dinner:"Abendessen",snack:"Snack"};
 let saved=[];try{const x=JSON.parse(localStorage.getItem(KEY)||"[]");if(Array.isArray(x))saved=x;}catch{}
 let rec=null;
+let pendingCount=0;
+function finishSuggestion(){pendingCount=Math.max(0,pendingCount-1);if(!pendingCount){$("speech").readOnly=false;$("speech").value="";$("results").replaceChildren();status("Bereit für einen neuen Eintrag.");}}
 function el(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;}
 function label(txt,n){const l=el("label",txt);l.append(n);return l;}
 function select(options,value){const s=el("select");for(const [v,t] of Object.entries(options)){const o=el("option",t);o.value=v;s.append(o);}s.value=value;return s;}
@@ -41,23 +48,23 @@ function nowTime(){const d=new Date();return String(d.getHours()).padStart(2,"0"
 function status(s){$("status").textContent=s;}
 function saveList(next){try{localStorage.setItem(KEY,JSON.stringify(next));saved=next;renderSaved();return true;}catch{status("Speichern nicht möglich. Browserspeicher prüfen.");return false;}}
 function renderSaved(){const box=$("saved");box.replaceChildren();if(!saved.length)box.append(el("p","Noch keine Testeinträge."));for(const r of saved.slice().reverse()){const n=el("div");n.className="entry";n.append(el("strong",types[r.type]+": "+(r.type==="weight"?r.amount+" kg":r.value+(r.amount?" · "+r.amount+" ml":""))),el("div",r.date+" · "+r.time+(r.meal?" · "+meals[r.meal]:"")));box.append(n);}}
-function renderRows(rows){const box=$("results");box.replaceChildren();for(const r of rows){const card=el("div");card.className="suggestion";card.append(el("small",r.source));
+function renderRows(rows){const box=$("results");box.replaceChildren();pendingCount=rows.length;$("speech").readOnly=!!pendingCount;for(const r of rows){const card=el("div");card.className="suggestion";card.append(el("small",r.source));
 const type=select(types,r.type),value=el("input"),amount=el("input"),date=el("input"),time=el("input"),meal=select(meals,r.meal);
 value.value=r.value;value.maxLength=500;amount.type="number";amount.step="any";amount.min="0";amount.value=r.amount;date.type="date";date.value=dateLocal(r.date==="yesterday"?-1:0);date.max=dateLocal();time.type="time";time.value=r.time||nowTime();
 const vl=label("Was?",value),al=label("Menge",amount),ml=label("Mahlzeit",meal);
 function fields(){vl.hidden=type.value==="weight";al.hidden=!["weight","drink"].includes(type.value);al.firstChild.textContent=type.value==="weight"?"Gewicht (kg)":"Menge (ml, optional)";ml.hidden=type.value!=="food";}
 type.onchange=fields;fields();card.append(label("Kategorie",type),vl,al,ml,label("Datum",date),label("Uhrzeit",time));if(!r.time)card.append(el("small","Uhrzeit bitte prüfen – aktuell vorbelegt."));
 const actions=el("div");actions.className="row";const save=el("button","Testeintrag speichern"),discard=el("button","Verwerfen");save.className="primary";
-save.onclick=()=>{const t=type.value,a=amount.value.trim(),v=value.value.trim();if(!t||!date.value||date.value>dateLocal()||!time.value){status("Bitte Kategorie, Datum und Uhrzeit prüfen.");return;}if(t!=="weight"&&!v){status("Bitte Inhalt ergänzen.");return;}if((t==="weight"||t==="drink"&&a)&&(!Number.isFinite(Number(a))||Number(a)<=0)){status("Bitte eine gültige Menge eingeben.");return;}const entry={type:t,value:t==="weight"?"":v,amount:["weight","drink"].includes(t)?a:"",date:date.value,time:time.value,meal:t==="food"?meal.value:""};if(saveList([...saved,entry])){card.replaceChildren(el("p","✓ Testeintrag gespeichert"));status("Testeintrag gespeichert.");}};
-discard.onclick=()=>card.remove();actions.append(save,discard);card.append(actions);box.append(card);}}
-$("parse").onclick=()=>{if(rec){status("Bitte Diktat erst beenden.");return;}if(!$("speech").value.trim()){status("Bitte etwas diktieren oder eingeben.");return;}const rows=parseVoice($("speech").value);renderRows(rows);status(rows.length+" Vorschläge. Bitte prüfen.");};
+save.onclick=()=>{const t=type.value,a=amount.value.trim(),v=value.value.trim();if(!t||!date.value||date.value>dateLocal()||!time.value){status("Bitte Kategorie, Datum und Uhrzeit prüfen.");return;}if(t!=="weight"&&!v){status("Bitte Inhalt ergänzen.");return;}if((t==="weight"||t==="drink"&&a)&&(!Number.isFinite(Number(a))||Number(a)<=0)){status("Bitte eine gültige Menge eingeben.");return;}const entry={type:t,value:t==="weight"?"":v,amount:["weight","drink"].includes(t)?a:"",date:date.value,time:time.value,meal:t==="food"?meal.value:""};if(saveList([...saved,entry])){card.replaceChildren(el("p","✓ Testeintrag gespeichert"));status("Testeintrag gespeichert.");finishSuggestion();}};
+discard.onclick=()=>{card.remove();finishSuggestion();};actions.append(save,discard);card.append(actions);box.append(card);}}
+$("parse").onclick=()=>{if(pendingCount){status("Bitte offene Vorschläge zuerst speichern oder verwerfen.");return;}if(rec){status("Bitte Diktat erst beenden.");return;}if(!$("speech").value.trim()){status("Bitte etwas diktieren oder eingeben.");return;}const rows=parseVoice($("speech").value);renderRows(rows);status(rows.length+(rows.length===1?" Vorschlag.":" Vorschläge.")+" Bitte prüfen.");};
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!Recognition){$("mic").disabled=true;$("mic").textContent="Browser-Diktat nicht verfügbar";status("Bitte das Mikrofon der Handy-Tastatur verwenden.");}
-$("mic").onclick=()=>{if(rec){rec.stop();return;}if(!Recognition)return;if(!confirm("Das Browser-Diktat kann Audio extern verarbeiten. Starten?"))return;const active=new Recognition();rec=active;active.lang="de-DE";active.interimResults=false;active.continuous=false;
-active.onresult=e=>{if(rec!==active)return;let t="";for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)t+=e.results[i][0].transcript+" ";}$("speech").value=($("speech").value.trim()+" "+t).trim();};
+$("mic").onclick=()=>{if(rec){rec.stop();return;}if(!Recognition)return;if(pendingCount){status("Bitte offene Vorschläge zuerst speichern oder verwerfen.");return;}if($("speech").value.trim()&&!confirm("Vorherigen Text durch neues Diktat ersetzen?"))return;if(!confirm("Das Browser-Diktat kann Audio extern verarbeiten. Starten?"))return;const active=new Recognition();let received=false;rec=active;active.lang="de-DE";active.interimResults=false;active.continuous=false;
+active.onresult=e=>{if(rec!==active)return;let t="";for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)t+=e.results[i][0].transcript+" ";}if(t.trim()){if(!received){$("speech").value="";received=true;}$("speech").value=($("speech").value.trim()+" "+t).trim();}};
 active.onerror=e=>status("Diktat nicht verfügbar ("+e.error+"). Bitte Tastatur-Diktat versuchen.");
 active.onend=()=>{if(rec===active)rec=null;$("mic").textContent="🎙 Diktieren";if($("status").textContent==="Diktat läuft …")status("Diktat beendet. Jetzt Einträge erkennen.");};
 try{active.start();$("mic").textContent="Diktat beenden";status("Diktat läuft …");}catch{rec=null;status("Diktat konnte nicht gestartet werden.");}};
-for(const s of ["Heute wiege ich 95,4 Kilo.","Ich habe 500 ml Wasser getrunken.","Ich habe zwei Brötchen gegessen und einen halben Liter Kamillentee getrunken.","Ich hatte Sodbrennen."]){const b=el("button",s);b.onclick=()=>{$("speech").value=s;$("parse").click();};$("examples").append(b);}
+for(const s of ["Heute wiege ich 95,4 Kilo.","Ich habe 500 ml Wasser getrunken.","Ich habe zwei Brötchen gegessen und einen halben Liter Kamillentee getrunken.","Ich hatte Sodbrennen."]){const b=el("button",s);b.onclick=()=>{if(rec||pendingCount){status("Bitte erst das Diktat beenden oder offene Vorschläge bearbeiten.");return;}$("speech").value=s;$("parse").click();};$("examples").append(b);}
 $("reset").onclick=()=>{if(confirm("Nur die Testeinträge löschen?"))saveList([]);};renderSaved();
 </script></body></html>
