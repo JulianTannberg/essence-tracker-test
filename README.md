@@ -7,3 +7,8 @@ Settings → Pages → Deploy from a branch → main / (root) → Save.
 
 ## Teststand (04.12.2026)
 Elf synthetische Fälle zur regelbasierten Kategorie- und Mengenerkennung bestanden. Mikrofon, Benutzeroberfläche und Speicherung im echten Browser noch nicht praktisch getestet. Browser-Diktat kann extern verarbeitet werden; Tastatur-Diktat und Texteingabe sind Alternativen.
+
+### Sprachtest v2 – 04.12.2026
+- Erster Android-Praxistest: Diktat liefert Text; Gewicht laut Rückmeldung vermutlich erkannt. Zwei Fehler: Text blieb nach Übernahme stehen, Präsens bei Mahlzeiten nicht erkannt.
+- Im separaten Testrepository korrigiert: Text nach Bearbeitung aller Vorschläge leeren, neues Diktat ersetzt alten Text (mit Rückfrage bei ungespeichertem Text), offene Vorschläge vor neuer Erkennung bearbeiten, Präsensformen für Essen und Trinken ergänzen.
+- 13 synthetische Parser-Tests bestanden, zusätzlicher kombinierter Essens-/Getränkesatz geprüft; Skriptsyntax geprüft. Korrektur im echten Browser und Pages-Deployment noch nicht verifiziert. Produktionsapp unverändert, weiterhin keine OpenAI-API.
